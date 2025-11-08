@@ -1,0 +1,94 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+```{r include=FALSE}
+library(quantmod)
+
+getSymbols(c("TSLA", "KO"), from = "2021-01-01", to = "2024-01-01")
+
+# Close price
+tsla <- Cl(TSLA)
+ko  <- Cl(KO)
+
+# log return
+tsla_ret <- as.numeric(diff(log(tsla))[-1])
+ko_ret  <- as.numeric(diff(log(ko))[-1])
+
+# calculate mean and std
+delta_t <- 1/252
+mu_tsla <- mean(tsla_ret) / delta_t + 0.5 * (sd(tsla_ret) / sqrt(delta_t))^2
+sigma_tsla <- sd(tsla_ret) / sqrt(delta_t)
+
+mu_ko <- mean(ko_ret) / delta_t + 0.5 * (sd(ko_ret) / sqrt(delta_t))^2
+sigma_ko <- sd(ko_ret) / sqrt(delta_t)
+```
+
+```{r}
+Sys.setlocale("LC_TIME", "English")
+par(mfrow = c(2, 2))
+plot(tsla)
+plot(ko)
+```
+```{r}
+round(mu_tsla, 4)
+round(sigma_tsla, 4)
+round(mu_ko, 4)
+round(sigma_ko, 4)
+
+#sigma_tsla*(sigma_tsla-sigma_ko)
+#mu_tsla-mu_ko
+#sigma_ko*(sigma_tsla-sigma_ko)
+
+u_log <- ((mu_tsla-mu_ko)/(sigma_tsla-sigma_ko)^2)-(sigma_ko/(sigma_tsla-sigma_ko))
+u_log
+```
+
+```{r echo=FALSE}
+getSymbols(c("TSLA", "KO"), from = "2024-01-01")
+
+tsla <- Cl(TSLA)
+ko  <- Cl(KO)
+
+par(mfrow = c(2, 2))
+plot(tsla)
+plot(ko)
+
+tsla <- as.numeric(tsla)
+ko  <- as.numeric(ko)
+
+u_log
+tsla[1]
+ko[1]
+tsla[length(tsla)]
+ko[length(ko)]
+(u_log*tsla[length(tsla)]+(1-u_log)*ko[length(ko)])/(u_log*tsla[1]+(1-u_log)*ko[1])
+(0.5*tsla[length(tsla)]+0.5*ko[length(ko)])/(0.5*tsla[1]+0.5*ko[1])
+```
+
+```{r}
+set.seed(123)
+N <- 10000
+P <- numeric(N)
+for (i in 1:N) {
+  S1 <- numeric(length(tsla)+1)
+  S1[1] <- tsla[1]
+  S2 <- numeric(length(ko)+1)
+  S2[1] <- ko[1]
+  for (j in 1:length(ko)) {
+    S1[j+1] <- S1[j] * exp((mu_tsla - 0.5 * sigma_tsla^2) * delta_t + 
+                               sigma_tsla * sqrt(delta_t) * rnorm(1))
+    S2[j+1] <- S2[j] * exp((mu_ko - 0.5 * sigma_ko^2) * delta_t + 
+                               sigma_ko * sqrt(delta_t) * rnorm(1))
+  }
+  if((S1[length(tsla)+1] > 0) && (S2[length(ko)+1] > 0)){
+    p1 <- (u_log*S1[length(tsla)+1]+(1-u_log)*S2[length(ko)+1])/(u_log*S1[1]+(1-u_log)*S2[1])
+    p2 <- (0.5*S1[length(tsla)+1]+0.5*S2[length(ko)+1])/(0.5*S1[1]+0.5*S2[1])
+    P[i] <- p1 > p2
+  }
+}
+sum(P)/N
+```
+
+
